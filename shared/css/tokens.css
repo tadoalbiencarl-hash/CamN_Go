@@ -1,3 +1,6 @@
 /* Cam & Go design tokens: shared by the customer site and the future admin dashboard.
    Change colors/spacing here only. Do not put page-specific styles in this file. */
 :root{--bg:#f6f1e9;--surface:#fffdf9;--ink:#2b2724;--muted:#6f655c;--brown:#8a5a3c;--brown-d:#6e4529;--line:#e2d9cc;--ok:#3f7a52;--bad:#a2432f;--r:10px;--max:1120px}
+
+/* Admin-only additions (Stage 2B). Additive: the customer site does not use these. */
+:root{--side:#2b2724;--side-ink:#e8dfd2;--side-muted:#a39a8e;--side-line:#413a35;--warn:#8f6420;--warn-bg:#f8efdb;--info:#4d6477;--info-bg:#e9eff3;--ok-bg:#e8f2eb;--bad-bg:#f6e6e1;--neutral-bg:#efe7da;--font-display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--font-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--side-w:248px}

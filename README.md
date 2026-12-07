@@ -16,7 +16,7 @@ node --test
 ## Where things are
 - Customer site: `index.html`, `cameras.html`, `availability.html`, `application.html`, `policies.html`, `css/`, `js/`, `assets/`
 - `shared/` design tokens and logic (`shared/js` is public-safe; `shared/internal` is never loaded by the site)
-- `admin/` future dashboard (placeholder) · `tests/` · `docs/` (start at `docs/README.md`)
+- `admin/` prototype dashboard shell (Stage 2B checkpoint 1; see `admin/README.md`) · `tests/` · `docs/` (start at `docs/README.md`)
 
 ## Replace images
 Put your files in `assets/images/...` using the names in `assets/ASSETS.md`. Missing images show labeled placeholders.
