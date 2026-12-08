@@ -8,7 +8,7 @@ const loader = require('../admin/js/loader.js');
 const ui = require('../admin/js/ui.js');
 const ALL = [...NAV, ...DEV_NAV];
 const pages = ALL.map((n) => 'admin/' + n.href);
-const adminJs = ['admin/js/nav.js', 'admin/js/loader.js', 'admin/js/ui.js', 'admin/js/shell.js', 'admin/js/pages/dev-components.js'];
+const adminJs = ['admin/js/nav.js', 'admin/js/loader.js', 'admin/js/logic.js', 'admin/js/ui.js', 'admin/js/shell.js', 'admin/js/pages/dev-components.js'];
 
 test('required admin pages exist and nav keys/hrefs are unique', () => {
   const want = ['index', 'applications', 'customers', 'inventory', 'reservations', 'rentals', 'payments', 'reports', 'settings', 'audit-log', 'dev-components'];
@@ -43,6 +43,7 @@ test('loader lists existing scripts, shared logic before admin code', () => {
   const i = (s) => loader.SCRIPTS.indexOf(s);
   assert.ok(i('../shared/js/dates.js') < i('../shared/js/pricing.js') && i('../shared/js/pricing.js') < i('../shared/internal/fees.js'));
   assert.ok(i('../shared/internal/rules.js') < i('../shared/internal/fees.js'));
+  assert.ok(i('js/logic.js') > 0 && i('js/logic.js') < i('js/ui.js'));
   assert.ok(i('js/nav.js') < i('js/ui.js') && i('js/ui.js') < i('js/shell.js'));
   assert.deepEqual(Object.keys(loader.PAGE_SCRIPTS), ['components']);
 });

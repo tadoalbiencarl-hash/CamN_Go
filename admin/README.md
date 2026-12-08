@@ -16,3 +16,11 @@ Double-click `admin/index.html`, or run `python3 -m http.server 8000` in the rep
 ## Rules
 Plain scripts only (no modules, no `innerHTML`, no network or storage calls); `tests/admin-shell.test.js` checks these.
 The customer website must never link to or load anything in `admin/`.
+
+## Checkpoint 2: reusable components (`js/ui.js`, pure logic in `js/logic.js`)
+Demonstrated live on `dev-components.html` with fictional in-memory records.
+- `ui.dataTable({columns, rows | load, filters, actions, pageSize})`: search, filters, click-to-sort, paging, loading/empty/error/no-match states, stacked layout under 700px. `el.dt.setRows/reload/getState`.
+- `ui.modal`, `ui.confirm` (returns a Promise<boolean>), `ui.actionButtons` (optional `confirm`), `ui.form` + `ui.field` (inline errors, summary, async submit), `ui.notify.success/warning/error/info`, `ui.statusBadge`, `ui.loadingState`, `ui.errorState`, `ui.emptyState`.
+- `adminLogic.queryTable`, `validate`, `statusInfo` are plain functions with no DOM; they contain display and input rules only, no business rules.
+
+Tests: `node --test` runs everything; the 22 interaction tests need jsdom (`npm i --no-save jsdom`) and are skipped without it.

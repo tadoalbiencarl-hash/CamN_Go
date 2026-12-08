@@ -5,7 +5,7 @@
   var SCRIPTS = [
     '../shared/js/dates.js', '../shared/js/pricing.js',
     '../shared/internal/rules.js', '../shared/internal/fees.js', '../shared/internal/lifecycles.js',
-    'js/nav.js', 'js/ui.js', 'js/shell.js'
+    'js/nav.js', 'js/logic.js', 'js/ui.js', 'js/shell.js'
   ];
   var PAGE_SCRIPTS = { components: ['js/pages/dev-components.js'] };
   var api = { SCRIPTS: SCRIPTS, PAGE_SCRIPTS: PAGE_SCRIPTS };
