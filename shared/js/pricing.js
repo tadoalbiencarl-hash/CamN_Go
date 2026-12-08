@@ -6,12 +6,13 @@
   // Canon SX740, advertised on the customer site. Working rates; may change after owner review.
   var RATES = Object.freeze({ shortRate: 350, longRate: 300, longFromDays: 4 });
 
+  // `rates` is an OPTIONAL override ({shortRate, longRate, longFromDays}); the customer site never passes it.
   /** Daily rate that applies to a rental of `days` days. */
-  function dailyRate(days) { return days >= RATES.longFromDays ? RATES.longRate : RATES.shortRate; }
+  function dailyRate(days, rates) { rates = rates || RATES; return days >= rates.longFromDays ? rates.longRate : rates.shortRate; }
   /** Total rental price in pesos, or null if `days` is not a whole number >= 1. */
-  function rentalCost(days) { return (Number.isInteger(days) && days >= 1) ? days * dailyRate(days) : null; }
+  function rentalCost(days, rates) { return (Number.isInteger(days) && days >= 1) ? days * dailyRate(days, rates) : null; }
   /** Price for a pickup/return pair of Date objects (inclusive day counting). */
-  function costForRange(pickup, ret) { return rentalCost(dates.rentalDays(pickup, ret)); }
+  function costForRange(pickup, ret, rates) { return rentalCost(dates.rentalDays(pickup, ret), rates); }
 
   var api = { RATES: RATES, dailyRate: dailyRate, rentalCost: rentalCost, costForRange: costForRange };
   if (typeof module === 'object' && module.exports) module.exports = api;
