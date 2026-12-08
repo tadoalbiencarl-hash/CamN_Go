@@ -176,3 +176,8 @@ body.modal-open{overflow:hidden}
 .form-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 .demo-detail{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}.demo-detail dt{color:var(--muted)}.demo-detail dd{margin:0}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+/* Overview layout */
+.ov-section{margin-top:1.25rem}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1rem}
+.ov-bar{display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:1rem 0}

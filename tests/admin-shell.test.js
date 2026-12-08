@@ -45,7 +45,7 @@ test('loader lists existing scripts, shared logic before admin code', () => {
   assert.ok(i('../shared/internal/rules.js') < i('../shared/internal/fees.js'));
   assert.ok(i('js/logic.js') > 0 && i('js/logic.js') < i('js/ui.js'));
   assert.ok(i('js/nav.js') < i('js/ui.js') && i('js/ui.js') < i('js/shell.js'));
-  assert.deepEqual(Object.keys(loader.PAGE_SCRIPTS), ['components']);
+  assert.deepEqual(Object.keys(loader.PAGE_SCRIPTS), ['components', 'overview']);
 });
 test('every local href/src in admin pages exists', () => {
   for (const p of pages) for (const m of read(p).matchAll(/(?:href|src)="([^"#?]+)/g)) {

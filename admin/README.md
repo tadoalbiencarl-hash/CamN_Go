@@ -24,3 +24,9 @@ Demonstrated live on `dev-components.html` with fictional in-memory records.
 - `adminLogic.queryTable`, `validate`, `statusInfo` are plain functions with no DOM; they contain display and input rules only, no business rules.
 
 Tests: `node --test` runs everything; the 22 interaction tests need jsdom (`npm i --no-save jsdom`) and are skipped without it.
+
+## Status (CP3 + CP4)
+- `js/data/sample-data.js`: fictional, linked records (customers, applications, reservations, rentals, charges, payments, extensions, units).
+- `js/data/data-service.js`: Promise-based `dataService`. Stage 3 replaces this one file; screens keep working.
+- Overview (`index.html`, `js/pages/overview.js`): statistics, today's schedule, overdue rentals, inventory availability, recent applications, rule-based estimates, and the in-memory Prototype Rules panel (with reset).
+- Rules only change quotes and estimates. Recorded charges and payments are history and never change.
