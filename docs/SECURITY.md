@@ -25,6 +25,7 @@ The prototype handles **no real customer data** and has **no login**. Treat ever
 - Collect only what is needed; define a retention period (DECISION NEEDED); get advice on RA 10173 (Philippine Data Privacy Act).
 - OCR, if used, only suggests values. A human verifies authenticity. [CONFIRMED]
 - Do not put personal data in URLs, logs, browser storage, or error messages.
+  - Prototype exception: `admin/js/data/store.js` keeps *fictional* test records in the tab's session storage so the owner can try the admin across pages. It must never hold real data and is removed in Stage 3.
 
 ## Payments
 - Cash only, recorded by an admin. No card data is ever handled. Entries are voided, never deleted.

@@ -1,6 +1,6 @@
 # Admin dashboard (prototype, Stage 2B)
 
-**PROTOTYPE · FICTIONAL SAMPLE DATA · NO LOGIN YET.** No authentication, no backend, no browser storage, no real data.
+**PROTOTYPE · FICTIONAL SAMPLE DATA · NO LOGIN YET.** No authentication, no backend, no real data. The only browser storage is `js/data/store.js` (this tab's session, fictional test records; see CP5 below).
 Never give this folder real customer data or host it publicly as a working admin. Every page carries `noindex`
 and a persistent banner (a test enforces both).
 
@@ -27,6 +27,24 @@ Tests: `node --test` runs everything; the 22 interaction tests need jsdom (`npm 
 
 ## Status (CP3 + CP4)
 - `js/data/sample-data.js`: fictional, linked records (customers, applications, reservations, rentals, charges, payments, extensions, units).
-- `js/data/data-service.js`: Promise-based `dataService`. Stage 3 replaces this one file; screens keep working.
+- `js/data/data-service.js`: Promise-based `dataService`. Stage 3 replaces it with a Supabase-backed service that keeps the same method names, so screens change little. That swap alone is not a secure backend: login, row-level security and private ID storage are separate Stage 3 work.
 - Overview (`index.html`, `js/pages/overview.js`): statistics, today's schedule, overdue rentals, inventory availability, recent applications, rule-based estimates, and the in-memory Prototype Rules panel (with reset).
 - Rules only change quotes and estimates. Recorded charges and payments are history and never change.
+
+## CP5: functional business prototype (start empty, enter your own test records)
+The admin now **starts empty**. You create customers, camera units, applications and reservations yourself; the Overview recalculates from them.
+The fictional dataset in `sample-data.js` is kept only for automated tests (`createService({ sample: true })`).
+
+**How to try it (about 5 minutes):** Inventory > Register camera unit. Customers > Add customer. Applications > New application, then Start review, then Review and decide (tick the ID box to approve). Reservations > New reservation (pick a camera; booked cameras are greyed out). Confirm it, then look at Overview.
+
+**Where your records live (limitation):** in this browser tab's session storage (`js/data/store.js`). They survive moving between admin pages and reloads, but **disappear when the tab is closed**, are not saved on a server, and are not shared between tabs or devices. Use **fictional information only**; no ID numbers or ID files exist anywhere in the data model. Sidebar > **Clear test data** wipes everything. If the browser blocks session storage, pages say so and records last only until you change page. The Prototype Rules panel still resets on every reload.
+
+**dataService write contract** (all return Promises; validation lives in the service, `FIELDS` are shared with the forms):
+- Result: `{ ok, errors, record? }`. Field or business-rule problems *resolve* with `ok:false` and `errors = { fieldKey: message, _form: message }`; nothing is changed. Unknown ids *reject* with `Error('<Thing> not found: <id>')`.
+- `createCustomer(v)`, `updateCustomer(id, v)`: name, phone (PH mobile), email, address, notes; duplicate phone/email refused.
+- `createUnit(v)`, `updateUnit(id, v)`: modelId, serial (unique), note. New units are `available`. `setUnitStatus(id, {status, note, inspectionComplete})`: manual statuses only (`available`, `under_maintenance`, `damaged`, `retired`), checked against `lifecycles.js`; a unit with bookings cannot be taken out of service.
+- `createApplication(v)`: customerId, modelId, pickup (not in the past), ret, idType (type only), notes. Starts `submitted`, `source:'admin_manual'`. `startReview(id)`; `decideApplication(id, {decision, idVerified, note})`: approval needs the manual ID tick; rejection and needs-info need a note. Approval creates nothing else.
+- `createReservation({applicationId, start, end, unitId})`: approved application only, one live reservation per application, starts `pending`, stores `quotedDays/quotedDailyRate/quotedTotal` (a snapshot; later rule changes never rewrite it). `updateReservation(id, {start, end, unitId})` (pending only), `confirmReservation(id)` (re-checks availability), `cancelReservation(id)`, `markNoShow(id)`.
+- **No double-booking:** enforced in the service with the existing inclusive date overlap (a shared boundary day conflicts; same-day turnaround remains an owner decision). Pending and confirmed reservations, active rentals and unreturned units all block.
+- Reads: `list*`, `getCustomer` (now includes reservations), `getAvailability(start, end, {exceptReservationId})`, `listCameraModels`, `clearAll()`. `meta = {source, fictional, persistence}`.
+- Not built here: rentals, handover, payments, returns, extensions (rentals/payments stay empty, so cash and balance show zero). Records are never deleted (no delete operation exists); units are retired and reservations cancelled instead.
