@@ -7,7 +7,7 @@
     '../shared/internal/rules.js', '../shared/internal/fees.js', '../shared/internal/lifecycles.js',
     'js/nav.js', 'js/logic.js', 'js/data/sample-data.js', 'js/data/store.js', 'js/data/data-service.js', 'js/ui.js', 'js/shell.js'
   ];
-  var PAGE_SCRIPTS = { components: ['js/pages/dev-components.js'], overview: ['js/pages/overview.js'], inventory: ['js/pages/inventory.js'] };
+  var PAGE_SCRIPTS = { components: ['js/pages/dev-components.js'], overview: ['js/pages/overview.js'], inventory: ['js/pages/inventory.js'], customers: ['js/pages/customers.js'] };
   var api = { SCRIPTS: SCRIPTS, PAGE_SCRIPTS: PAGE_SCRIPTS };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   var self = document.currentScript, base = self ? self.src.replace(/js\/loader\.js.*$/, '') : '';
