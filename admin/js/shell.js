@@ -26,6 +26,15 @@
   side.appendChild(el('nav', { 'aria-label': 'Admin sections' }, el('ul', { class: 'nav-list' }, N.NAV.map(link))));
   side.appendChild(el('p', { class: 'nav-group', text: 'Development only' }));
   side.appendChild(el('nav', { 'aria-label': 'Development tools' }, el('ul', { class: 'nav-list' }, N.DEV_NAV.map(link))));
+  // Test data controls: the owner starts empty and can wipe everything (only this tab's records are affected)
+  var A = CamNGo.adminData;
+  if (A && A.getService) {
+    side.appendChild(el('div', { class: 'test-data' }, [el('p', { class: 'nav-group', text: 'Test data' }), el('p', { class: 'side-note', text: 'Kept in this tab only. Fictional entries only.' }),
+      U.button('Clear test data', { variant: 'secondary', small: true, onClick: function () {
+        U.confirm({ title: 'Clear all test data?', message: 'This deletes every customer, camera unit, application and reservation you entered in this tab. It cannot be undone.', confirmLabel: 'Clear everything', danger: true })
+          .then(function (ok) { if (ok) A.getService().clearAll().then(function () { window.location.reload(); }); });
+      } })]));
+  }
   side.appendChild(el('a', { class: 'back-link', href: '../index.html', text: 'Back to customer website' }));
 
   // Keep sticky offsets in step with the banner height (it can wrap on narrow screens)

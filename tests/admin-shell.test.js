@@ -8,7 +8,7 @@ const loader = require('../admin/js/loader.js');
 const ui = require('../admin/js/ui.js');
 const ALL = [...NAV, ...DEV_NAV];
 const pages = ALL.map((n) => 'admin/' + n.href);
-const adminJs = ['admin/js/nav.js', 'admin/js/loader.js', 'admin/js/logic.js', 'admin/js/ui.js', 'admin/js/shell.js', 'admin/js/pages/dev-components.js'];
+const adminJs = ['admin/js/nav.js', 'admin/js/loader.js', 'admin/js/logic.js', 'admin/js/ui.js', 'admin/js/shell.js', 'admin/js/pages/dev-components.js', 'admin/js/pages/overview.js', 'admin/js/pages/customers.js', 'admin/js/pages/inventory.js', 'admin/js/pages/applications.js', 'admin/js/pages/reservations.js', 'admin/js/data/sample-data.js', 'admin/js/data/data-service.js', 'admin/js/data/store.js'].filter((f) => fs.existsSync(path.join(root, f)));
 
 test('required admin pages exist and nav keys/hrefs are unique', () => {
   const want = ['index', 'applications', 'customers', 'inventory', 'reservations', 'rentals', 'payments', 'reports', 'settings', 'audit-log', 'dev-components'];
@@ -45,7 +45,9 @@ test('loader lists existing scripts, shared logic before admin code', () => {
   assert.ok(i('../shared/internal/rules.js') < i('../shared/internal/fees.js'));
   assert.ok(i('js/logic.js') > 0 && i('js/logic.js') < i('js/ui.js'));
   assert.ok(i('js/nav.js') < i('js/ui.js') && i('js/ui.js') < i('js/shell.js'));
-  assert.deepEqual(Object.keys(loader.PAGE_SCRIPTS), ['components', 'overview']);
+  assert.ok(['components', 'overview'].every((k) => k in loader.PAGE_SCRIPTS));   // business pages add their own keys (checked by tests/admin-workflow.test.js)
+  assert.ok(i('js/data/store.js') > 0 && i('js/data/store.js') < i('js/data/data-service.js') && i('js/logic.js') < i('js/data/data-service.js'));
+  assert.ok(i('../shared/internal/lifecycles.js') < i('js/data/data-service.js'));
 });
 test('every local href/src in admin pages exists', () => {
   for (const p of pages) for (const m of read(p).matchAll(/(?:href|src)="([^"#?]+)/g)) {
@@ -53,10 +55,11 @@ test('every local href/src in admin pages exists', () => {
     assert.ok(fs.existsSync(path.join(root, 'admin', m[1])), `${p}: ${m[1]}`);
   }
 });
-test('admin code has no network, storage, backend or secrets', () => {
+test('admin code has no network, backend or secrets; only store.js may use sessionStorage; nothing uses localStorage/IndexedDB/cookies', () => {
   for (const f of [...adminJs, 'admin/css/admin.css', ...pages]) {
     const s = read(f);
-    assert.doesNotMatch(s, /\bfetch\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|supabase/i, f);
+    assert.doesNotMatch(s, /\bfetch\(|XMLHttpRequest|WebSocket|localStorage|indexedDB|document\.cookie|supabase/i, f);
+    if (f !== 'admin/js/data/store.js') assert.doesNotMatch(s, /sessionStorage/i, f + ' must not touch storage directly');
     assert.doesNotMatch(s, /api[_-]?key|secret|password|token\s*[:=]\s*['"]/i, f);
     assert.doesNotMatch(s, /https?:\/\/(?!www\.w3\.org)/, f + ' has external URL');
   }
