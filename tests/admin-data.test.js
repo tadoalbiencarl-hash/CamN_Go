@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const sample = require('../admin/js/data/sample-data.js'), { createService } = require('../admin/js/data/data-service.js');
 const lifecycles = require('../shared/internal/lifecycles.js'), D = require('../shared/js/dates.js');
-const TODAY = new Date(2026, 10, 22), data = sample.build(TODAY), svc = () => createService({ today: TODAY });
+const TODAY = new Date(2026, 10, 22), data = sample.build(TODAY), svc = () => createService({ sample: true, today: TODAY });
 const ids = (a) => new Set(a.map((x) => x.id));
 
 test('sample data is clearly fictional and holds no ID details', () => {
@@ -33,7 +33,7 @@ test('every service method returns a Promise; results are copies', async () => {
   const s = svc();
   for (const m of ['getRules', 'resetRules', 'getDashboardSummary', 'getTodaySchedule', 'listUnitAvailability', 'listCustomers', 'listApplications', 'listUnits', 'listReservations', 'listRentals', 'listCharges', 'listPayments']) assert.ok(s[m]() instanceof Promise, m);
   assert.ok(s.setRules({}) instanceof Promise && s.quote('2026-11-22', '2026-11-23') instanceof Promise && s.getRental('R-1001') instanceof Promise && s.getCustomer('C-001') instanceof Promise);
-  assert.deepEqual(s.meta, { source: 'sample', fictional: true });
+  assert.deepEqual({ ...s.meta }, { source: 'sample', fictional: true, persistence: 'memory' });
   const u = await s.listUnits(); u[0].status = 'retired'; assert.equal((await s.listUnits())[0].status, 'rented');
   await assert.rejects(s.getRental('nope'), /not found/); await assert.rejects(s.getCustomer('nope'), /not found/); await assert.rejects(s.getAvailability('2026-11-25', '2026-11-24'), /real dates/);
 });
@@ -90,5 +90,5 @@ test('availability: conflicts with reservations, active/overdue rentals, inspect
   assert.equal(u('CAM-004').availableNow, true); assert.equal(u('CAM-004').nextBooking.ref, 'V-2001'); assert.equal(u('CAM-005').availableNow, false); assert.equal(u('CAM-002').overdue, true); assert.equal(u('CAM-002').busyUntil, null); assert.equal(u('CAM-006').availableNow, false);
 });
 test('relative dates: the same sample stays consistent on another day', async () => {
-  const d2 = await createService({ today: new Date(2027, 2, 3) }).getDashboardSummary(); assert.deepEqual([d2.pickupsToday, d2.returnsDueToday, d2.overdueRentals, d2.outstandingBalance], [1, 1, 1, 2000]);
+  const d2 = await createService({ sample: true, today: new Date(2027, 2, 3) }).getDashboardSummary(); assert.deepEqual([d2.pickupsToday, d2.returnsDueToday, d2.overdueRentals, d2.outstandingBalance], [1, 1, 1, 2000]);
 });

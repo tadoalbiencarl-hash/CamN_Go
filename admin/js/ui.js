@@ -363,5 +363,31 @@
     return root;
   };
 
+  /* ---------- business-screen helpers (checkpoint 5) ---------- */
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  api.fmtDate = function (iso) { if (!iso) return '\u2014'; var p = String(iso).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
+  api.peso = function (n) { return '\u20B1' + Math.round(n).toLocaleString('en-PH'); };
+  /** Honest disclosure of where entered records live. meta comes from dataService.meta. */
+  api.dataNotice = function (meta) {
+    var kept = meta && meta.persistence === 'session';
+    return api.notice({ tone: kept ? 'info' : 'warn', title: kept ? 'Test data, this tab only.' : 'Test data is NOT being kept.',
+      text: kept ? 'Records you enter stay in this browser tab only (session storage). They disappear when the tab is closed, are not saved on a server and are not shared with other devices. Enter fictional information only.'
+        : 'This browser is not keeping records between pages, so what you enter disappears when you change page or reload. Enter fictional information only.' });
+  };
+  /** formModal({title, fields, values, submitLabel, intro(node), save(values)->Promise<{ok,errors}>, onSaved(result), size}) -> modal controller.
+      Field errors from the service are shown on the fields; a _form error is shown at the top of the form. */
+  api.formModal = function (o) {
+    var m, form = api.form({ fields: o.fields, values: o.values, submitLabel: o.submitLabel, onCancel: function () { m.close(); },
+      onSubmit: function (vals) {
+        return o.save(vals).then(function (res) {
+          if (res.ok) { m.close(); if (o.onSaved) o.onSaved(res); return; }
+          var fe = Object.assign({}, res.errors), msg = fe._form; delete fe._form;
+          if (Object.keys(fe).length) form.api.setErrors(fe);
+          throw new Error(msg || 'Some values were not accepted.');
+        });
+      } });
+    m = api.modal({ title: o.title, size: o.size || 'md', body: o.intro ? el('div', { class: 'stack' }, [o.intro, form]) : form }); m.form = form; return m;
+  };
+
   root.CamNGo.ui = api;
 })(typeof self !== 'undefined' ? self : globalThis);

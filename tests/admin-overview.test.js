@@ -5,11 +5,14 @@ let JSDOM = null; try { ({ JSDOM } = require('jsdom')); } catch (e) { /* skipped
 const skip = JSDOM ? false : 'jsdom not installed (npm i --no-save jsdom)';
 const tick = (ms = 25) => new Promise((r) => setTimeout(r, ms));
 
-async function boot() {
+async function boot(opts) {
   const dom = new JSDOM('<!DOCTYPE html><body><main><div id="overview-root"></div></main></body>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, errors = []; w.addEventListener('error', (e) => errors.push(e.message));
   // same scripts and order as the real page, except the shell (navigation) which Overview does not need
-  for (const s of [...loader.SCRIPTS.filter((x) => x !== 'js/shell.js'), ...loader.PAGE_SCRIPTS.overview]) w.eval(fs.readFileSync(path.join(__dirname, '..', 'admin', s), 'utf8'));
+  const load = (s) => w.eval(fs.readFileSync(path.join(__dirname, '..', 'admin', s), 'utf8'));
+  for (const s of loader.SCRIPTS.filter((x) => x !== 'js/shell.js')) load(s);
+  w.eval('CamNGo.adminData.serviceOptions = ' + JSON.stringify(opts || { sample: true }));   // tests choose the dataset
+  for (const s of loader.PAGE_SCRIPTS.overview) load(s);
   await tick(60); return { w, d: w.document, errors };
 }
 const stat = (d, label) => [...d.querySelectorAll('.stat')].find((s) => s.querySelector('.stat-label').textContent === label);
