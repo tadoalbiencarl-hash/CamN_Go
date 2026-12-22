@@ -359,6 +359,9 @@ begin
     if app.id is null or app.status is distinct from 'approved' then
       raise exception 'Only approved applications can be reserved.' using errcode = 'check_violation';
     end if;
+    -- S3.2.1: no NEW reservation for an archived customer. FOR SHARE makes a concurrent archive wait for this transaction (or us wait for it).
+    perform 1 from public.customers c where c.id = app.customer_id and c.archived_at is null for share;
+    if not found then raise exception 'This applicant''s customer record is archived, so a new reservation cannot be made.' using errcode = 'check_violation'; end if;
     new.customer_id := app.customer_id;
     dates_changed := true; unit_changed := true;
   end if;
@@ -379,7 +382,9 @@ begin
       raise exception 'Changing reservation dates needs a new reason for the change.' using errcode = 'check_violation';
     end if;
   end if;
-  if (unit_changed or dates_changed) and new.status = 'pending' then
+  -- S3.2.1: re-price whenever a PENDING reservation's unit or dates change, even if the same update also confirms it
+  -- (previously only status 'pending' re-priced, so confirm + change kept a stale snapshot or was refused by the days check).
+  if tg_op = 'INSERT' or (old.status = 'pending' and (unit_changed or dates_changed)) then
     select * into q from public.quote_rental(unit_model, new.start_date, new.end_date);
     new.quoted_days := q.days; new.quoted_daily_rate_centavos := q.daily_rate_centavos; new.quoted_total_centavos := q.total_centavos;
   elsif tg_op = 'UPDATE' then
@@ -472,6 +477,13 @@ begin
     end loop;
   end if;
 
+  -- S3.2.1: whichever way the customer was found (linked already, chosen by hand, matched or just created), it must be active.
+  -- FOR SHARE: a concurrent "archive this customer" waits for this approval, and an uncommitted archive makes us wait and then refuse.
+  perform 1 from public.customers c where c.id = cid and c.archived_at is null for share;
+  if not found then
+    raise exception 'This applicant''s customer record is archived. Unarchive it or choose another customer before approving.' using errcode = 'check_violation';
+  end if;
+
   update public.applications a
      set customer_id = cid, status = 'approved', id_status = 'verified', decision_note = coalesce(nullif(btrim(p_note), ''), a.decision_note)
    where a.id = app.id;                                              -- the guard stamps reviewed_by / reviewed_at from the JWT
@@ -500,6 +512,21 @@ create trigger camera_models_no_delete  before delete on public.camera_models  f
 create trigger camera_units_no_delete   before delete on public.camera_units   for each row execute function public.prevent_delete();
 create trigger applications_no_delete   before delete on public.applications   for each row execute function public.prevent_delete();
 create trigger reservations_no_delete   before delete on public.reservations   for each row execute function public.prevent_delete();
+
+-- S3.2.1: ROW triggers do not fire for TRUNCATE, so block it explicitly (even for the table owner). Deliberate maintenance on a
+-- throwaway database can use `alter table ... disable trigger <name>_no_truncate`; never do that on the live project.
+create or replace function public.prevent_truncate() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  raise exception 'Records in % are never truncated.', tg_table_name using errcode = 'restrict_violation';
+end $$;
+create trigger admins_no_truncate                before truncate on public.admins                for each statement execute function public.prevent_truncate();
+create trigger lifecycle_transitions_no_truncate before truncate on public.lifecycle_transitions for each statement execute function public.prevent_truncate();
+create trigger customers_no_truncate             before truncate on public.customers             for each statement execute function public.prevent_truncate();
+create trigger camera_models_no_truncate         before truncate on public.camera_models         for each statement execute function public.prevent_truncate();
+create trigger camera_units_no_truncate          before truncate on public.camera_units          for each statement execute function public.prevent_truncate();
+create trigger applications_no_truncate          before truncate on public.applications          for each statement execute function public.prevent_truncate();
+create trigger reservations_no_truncate          before truncate on public.reservations          for each statement execute function public.prevent_truncate();
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 10. Row Level Security: explicitly ON for every table. Only active administrators get any policy; anon gets nothing.
@@ -540,13 +567,13 @@ create policy reservations_update on public.reservations for update to authentic
 -- 11. Explicit API grants (least privilege). Supabase can auto-grant new objects to anon/authenticated, so strip that first.
 --     NOTE for every future migration: new tables/functions get Supabase's default grants; repeat the revoke + explicit grants.
 -- ---------------------------------------------------------------------------------------------------------------------
-alter default privileges for role postgres in schema public revoke all on tables    from anon, authenticated;
-alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
-alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on tables    from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, service_role;
 alter default privileges for role postgres revoke execute on functions from public;                      -- PostgreSQL's built-in "everyone may execute"
 
-revoke all on all tables    in schema public from public, anon, authenticated;
-revoke all on all sequences in schema public from public, anon, authenticated;
+revoke all on all tables    in schema public from public, anon, authenticated, service_role;
+revoke all on all sequences in schema public from public, anon, authenticated, service_role;
 revoke all on all functions in schema public from public, anon, authenticated, service_role;
 
 grant select on public.admins to authenticated;                                   -- read only; never writable through the API
@@ -571,7 +598,10 @@ grant execute on function public.approve_application(uuid, boolean, text, uuid) 
 -- The server-side role (future server functions only; its key must never reach the browser or Git). RLS is bypassed, so
 -- lifecycle rules, deletes and price/reviewer protection are enforced by triggers and constraints, not by RLS.
 grant usage on schema public to service_role;
-grant all on all tables in schema public to service_role;
+-- S3.2.1 least privilege: read everything; insert/update only the five business tables. NEVER delete, truncate, reference or
+-- add triggers, and NEVER write admins (who is an administrator) or lifecycle_transitions (the rules). New tables get nothing by default.
+grant select on all tables in schema public to service_role;
+grant insert, update on public.customers, public.camera_models, public.camera_units, public.applications, public.reservations to service_role;
 
 commit;
 

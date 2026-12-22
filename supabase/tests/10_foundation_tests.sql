@@ -358,10 +358,11 @@ select t.is('K25 a unit must start available (even a trusted insert of another s
 select t.check('K26 non-manual transitions are exactly: approval, conversion, all rental changes, and the reserved/rented/inspection-release unit changes (12)', (select count(*) from public.lifecycle_transitions where not manual) = 12 and not exists (select 1 from public.lifecycle_transitions where not manual and entity = 'reservation' and to_status <> 'converted_to_rental'));
 
 -- ======================= L. Records are never deleted (even by the server role) =======================
-select t.is('L1 service_role cannot hard-delete a customer', 'service_role', null, $$delete from public.customers where full_name = 'Ben Sample'$$, '23001');
-select t.is('L2 service_role cannot hard-delete a reservation', 'service_role', null, 'delete from public.reservations', '23001');
-select t.is('L3 service_role cannot hard-delete a unit', 'service_role', null, 'delete from public.camera_units', '23001');
-select t.is('L4 service_role cannot hard-delete an application', 'service_role', null, 'delete from public.applications', '23001');
+select t.is('L1 service_role has no DELETE privilege (S3.2.1): a customer', 'service_role', null, $$delete from public.customers where full_name = 'Ben Sample'$$, '42501');
+select t.is('L2 service_role has no DELETE privilege (S3.2.1): a reservation', 'service_role', null, 'delete from public.reservations', '42501');
+select t.is('L3 service_role has no DELETE privilege (S3.2.1): a unit', 'service_role', null, 'delete from public.camera_units', '42501');
+select t.is('L4 service_role has no DELETE privilege (S3.2.1): an application', 'service_role', null, 'delete from public.applications', '42501');
+select t.is('L3b the delete trigger still stops the table OWNER (defence in depth)', 'postgres', null, 'delete from public.camera_units', '23001');
 select t.check('L5 service_role can read (bypasses RLS, server-side only)', t.cnt('service_role', null, 'public.customers') > 0);
 
 create temp view summary as select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed from t.results;

@@ -107,3 +107,33 @@ test('no secrets, passwords or project identifiers anywhere under supabase/', ()
 test('customer site and admin interface are untouched by the database stage', () => {
   for (const f of ['index.html', 'cameras.html', 'application.html', 'availability.html', 'policies.html', 'js/main.js']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /supabase/i, f);
 });
+
+// ---- S3.2.1 (STATIC checks of the SQL text only; the behaviour is proven by the EXECUTED tests in supabase/tests/30_ and 31_) ----
+test('S3.2.1 service_role is least-privilege: no "grant all", no write on admins/lifecycle_transitions, default grants revoked', () => {
+  assert.doesNotMatch(code, /grant all[^;]*service_role/i);
+  assert.match(code, /grant select on all tables in schema public to service_role/);
+  const w = code.match(/grant insert, update on ([^;]+) to service_role/); assert.ok(w, 'explicit insert/update grant');
+  assert.deepEqual(w[1].split(',').map((x) => x.trim()).sort(), ['public.applications', 'public.camera_models', 'public.camera_units', 'public.customers', 'public.reservations']);
+  assert.doesNotMatch(w[1], /admins|lifecycle_transitions/);
+  for (const o of ['tables   ', 'sequences', 'functions']) assert.match(code, new RegExp('alter default privileges for role postgres in schema public revoke all on ' + o.trim() + '\\s+from anon, authenticated, service_role'));
+  assert.match(code, /revoke all on all tables\s+in schema public from public, anon, authenticated, service_role/);
+  assert.doesNotMatch(code, /grant[^;]*\b(truncate|delete)\b[^;]*to (anon|authenticated|service_role)/i);
+});
+test('S3.2.1 TRUNCATE is blocked by a statement trigger on every table', () => {
+  assert.match(code, /create or replace function public\.prevent_truncate\(\)/);
+  for (const t of tables) assert.match(code, new RegExp('create trigger ' + t + '_no_truncate\\s+before truncate on public\\.' + t + '\\s+for each statement'), t);
+});
+test('S3.2.1 reservation guard re-prices on any pending-time unit/date change, whatever the new status', () => {
+  assert.match(code, /if tg_op = 'INSERT' or \(old\.status = 'pending' and \(unit_changed or dates_changed\)\) then\s+select \* into q from public\.quote_rental/);
+  assert.doesNotMatch(code, /\(unit_changed or dates_changed\) and new\.status = 'pending'/);
+});
+test('S3.2.1 archived customers are refused (with a lock) at approval and at reservation creation', () => {
+  const locks = code.match(/where c\.id = (cid|app\.customer_id) and c\.archived_at is null for share;/g) || [];
+  assert.equal(locks.length, 2, 'approve_application and reservations_guard both lock the customer row');
+  const ap = code.slice(code.indexOf('create or replace function public.approve_application'));
+  assert.ok(ap.indexOf('c.id = cid and c.archived_at is null for share') < ap.indexOf("set customer_id = cid, status = 'approved'"), 'check comes before the approving update');
+});
+test('S3.2.1 executed-test files are wired into the local runner', () => {
+  const t = path.join(__dirname, '..', 'supabase', 'tests'), run = fs.readFileSync(path.join(t, 'run-local-tests.sh'), 'utf8');
+  for (const f of ['30_s321_regression.sql', '31_s321_concurrency.sh']) { assert.ok(fs.existsSync(path.join(t, f)), f); assert.ok(run.includes(f), f + ' in runner'); }
+});

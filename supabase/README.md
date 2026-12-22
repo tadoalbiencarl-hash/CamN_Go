@@ -68,3 +68,10 @@ To remove someone's access: `update public.admins set is_active = false where us
 - `node --test`: includes `tests/db-migration.test.js` (static checks of the SQL, incl. SQL vs JavaScript lifecycle consistency) and `tests/admin-s32fix.test.js`. The UI tests need `npm i --no-save jsdom`, otherwise they are skipped.
 - `bash supabase/tests/run-local-tests.sh` as a PostgreSQL superuser (e.g. `su postgres -c`): scratch database, auth stand-in, migration, `10_foundation_tests.sql` (executed assertions) and `20_concurrency.sh` (real simultaneous sessions); then drops the database.
 - **Not covered:** the real Supabase `auth` schema, PostgREST/JWT handling, Supabase's own default privileges and advisors, and every user-interface integration.
+
+## S3.2.1 corrections (before the first apply)
+- **service_role is least-privilege.** It can read every table and insert/update the five business tables. It can NOT delete, truncate, reference, add triggers, or write `admins` / `lifecycle_transitions` (so a leaked server key cannot make anyone an administrator or loosen a lifecycle rule). Default grants for **new** tables, sequences and functions are revoked from `anon`, `authenticated` and `service_role`: every future migration must grant explicitly. Objects created by other roles (for example `supabase_admin`) can still receive Supabase's defaults, so keep running the grant checklist above after each migration.
+- **TRUNCATE is blocked** on all tables by a statement trigger, even for the table owner. Disposable test databases only: `alter table <t> disable trigger <t>_no_truncate`.
+- **Pricing:** whenever a pending reservation's unit or dates change, it is re-priced from the current price list, even if the same update also confirms it. A plain confirmation keeps the agreed snapshot.
+- **Archived customers:** `approve_application` (every path) and new reservations refuse an archived customer. The check locks the customer row, so a simultaneous archive cannot slip through.
+- Tests: `supabase/tests/30_s321_regression.sql` and `31_s321_concurrency.sh` (run by `run-local-tests.sh`).
