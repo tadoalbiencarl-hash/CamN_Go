@@ -13,7 +13,8 @@ test('application: normal path and blocked jumps', () => {
 });
 test('reservation: pending cannot jump to converted_to_rental', () => {
   assert.equal(ok('reservation', 'pending', 'converted_to_rental'), false);
-  assert.ok(ok('reservation', 'confirmed', 'converted_to_rental'));
+  assert.equal(ok('reservation', 'confirmed', 'converted_to_rental'), false, 'S3.2-FIX F3: conversion needs payment + handover');
+  assert.ok(ok('reservation', 'confirmed', 'converted_to_rental', { paymentConfirmed: true, handoverConfirmed: true }));
   assert.ok(ok('reservation', 'confirmed', 'no_show'));
 });
 test('rental activation needs BOTH payment confirmed and handover', () => {

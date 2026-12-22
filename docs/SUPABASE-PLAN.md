@@ -33,3 +33,7 @@ and server functions, which suits a two-admin business without running our own s
 1. Create the project (private repo first). 2. Migrations for tables + RLS. 3. Two admin accounts with 2FA.
 4. Private storage + signed links. 5. Application intake function. 6. Swap `dataService`. 7. Audit triggers, jobs, backups.
 8. Security checklist in SECURITY.md.
+
+## S3.2 status
+The first migration (tables, constraints, RLS, grants, double-booking protection) is prepared in `supabase/` and tested on a local PostgreSQL only.
+It has not been applied to any Supabase project. See `supabase/README.md`.

@@ -216,6 +216,7 @@
     function updateUnit(id, v) {
       var u = find(data.units, id); if (!u) return notFound('Unit', id);
       var r = take(v, ['modelId', 'serial', 'note']), e = unitErrors(r, id); if (has(e)) return done(bad(e));
+      if (r.modelId !== u.modelId) { var bl = blocks(u); if (bl.length) return done(bad({ modelId: u.id + ' has bookings (' + bl.map(function (b) { return b.ref; }).join(', ') + '), so its model cannot change.' })); }
       Object.assign(u, r); return done(ok(u));
     }
     /** Manual status changes only. 'reserved' and 'rented' are driven by reservations and rentals, never set by hand. */
@@ -223,6 +224,7 @@
       var u = find(data.units, id); if (!u) return notFound('Unit', id);
       var r = take(v, ['status', 'note', 'inspectionComplete']), e = V('unitStatus', r); if (has(e)) return done(bad(e));
       if (MANUAL_UNIT.indexOf(r.status) < 0) return done(formErr('That status is set automatically by reservations and rentals.'));
+      if (u.status === 'reserved' || u.status === 'rented') return done(formErr('A ' + lbl(u.status) + ' unit is released by its reservation or rental, not by hand.'));   // [S3.2-FIX F4]
       var t = LC.canTransition('unit', u.status, r.status, { inspectionComplete: r.inspectionComplete === true });
       if (!t.ok) return done(formErr(t.reason === 'condition_not_met' ? 'Confirm the inspection is complete before making this unit available.' : 'A ' + lbl(u.status) + ' unit cannot be changed to ' + lbl(r.status) + '.'));
       if (['under_maintenance', 'damaged', 'retired'].indexOf(r.status) >= 0) {
@@ -252,8 +254,10 @@
       var a = find(data.applications, id); if (!a) return notFound('Application', id);
       var r = take(v, ['decision', 'idVerified', 'note']), e = V('decision', r); if (has(e)) return done(bad(e));
       var t = LC.canTransition('application', a.status, r.decision); if (!t.ok) return done(badMove('application', a, r.decision));
+      if (r.decision !== 'approved' && String(r.note || '').trim().length < LC.MIN_DECISION_NOTE) return done(bad({ note: 'Add a note of at least ' + LC.MIN_DECISION_NOTE + ' characters explaining this decision.' }));   // [S3.2-FIX F5]
       a.status = r.decision; a.decisionNote = r.note || ''; a.decidedOn = T;
       if (r.decision === 'approved') a.idStatus = 'verified'; else if (r.decision === 'needs_info') a.idStatus = 'more_info';
+      if (LC.ID_STATUSES.indexOf(a.idStatus) < 0) throw new Error('Unknown ID status ' + a.idStatus);                                    // [S3.2-FIX F6]
       return done(ok(a));
     }
 
@@ -265,6 +269,8 @@
       var c = blocks(u).filter(function (b) { return b.ref !== exceptId && overlaps(b, start, end); })[0];
       return c ? u.id + ' is already committed (' + c.ref + ', ' + (c.end === FAR ? 'from ' + c.start + ', return date unknown' : c.start + ' to ' + c.end) + ') for those dates.' : null;
     }
+    /** [S3.2-FIX F2] the camera must be the model the application asked for (same rule as the database). */
+    function modelMismatch(unitId, app) { var u = find(data.units, unitId); return u && app && u.modelId !== app.modelId ? u.id + ' is a different camera model from the one this application asked for.' : null; }
     function snapshot(rec) { var q = quoteSync(rec.start, rec.end); rec.quotedDays = q.days; rec.quotedDailyRate = q.dailyRate; rec.quotedTotal = q.total; } // agreed amount: fixed now, never rewritten by rule changes
     function createReservation(v) {
       var r = take(v, ['applicationId', 'start', 'end', 'unitId']), e = V('reservation', r);
@@ -272,6 +278,7 @@
       if (!e.applicationId) { if (!a) e.applicationId = 'Choose an existing application.'; else if (a.status !== 'approved') e.applicationId = 'Only approved applications can be reserved.'; else if (liveReservation(a.id)) e.applicationId = 'This application already has reservation ' + liveReservation(a.id).id + '.'; }
       if (!e.start && r.start < T) e.start = 'Pickup cannot be in the past.';
       if (!has(e)) { var be = bookingError(r.unitId, r.start, r.end); if (be) e.unitId = be; }
+      if (!has(e) && a) { var mm = modelMismatch(r.unitId, a); if (mm) e.unitId = mm; }
       if (has(e)) return done(bad(e));
       var rec = { id: nextId('V', data.reservations), applicationId: a.id, customerId: a.customerId, unitId: r.unitId, start: r.start, end: r.end, status: 'pending', rentalId: null, createdAt: T };
       snapshot(rec); data.reservations.push(rec); a.reservationId = rec.id; return done(ok(rec));
@@ -283,11 +290,13 @@
       var r = take(v, ['start', 'end', 'unitId']), e = V('reservation', r, ['applicationId']);
       if (!e.start && r.start < T) e.start = 'Pickup cannot be in the past.';
       if (!has(e)) { var be = bookingError(r.unitId, r.start, r.end, id); if (be) e.unitId = be; }
+      if (!has(e)) { var mm = modelMismatch(r.unitId, find(data.applications, x.applicationId)); if (mm) e.unitId = mm; }
       if (has(e)) return done(bad(e));
       x.unitId = r.unitId; x.start = r.start; x.end = r.end; snapshot(x); return done(ok(x));
     }
     function moveReservation(id, to, recheck) {
       var x = find(data.reservations, id); if (!x) return notFound('Reservation', id);
+      if (to === 'converted_to_rental') return done(formErr('A reservation becomes a rental only through the payment-confirmation and handover workflow.'));   // [S3.2-FIX F3]
       var t = LC.canTransition('reservation', x.status, to); if (!t.ok) return done(badMove('reservation', x, to));
       if (recheck) { var be = bookingError(x.unitId, x.start, x.end, id); if (be) return done(formErr(be)); }
       x.status = to; return done(ok(x));

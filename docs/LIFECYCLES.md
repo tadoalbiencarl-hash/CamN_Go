@@ -50,3 +50,9 @@ Guards: `reserved -> rented` needs payment + handover. `returned_inspection_pend
 Owed and received are separate numbers. Status shown to admins: `unpaid`, `partially_paid`, `paid`, `overpaid`.
 A recorded payment is never edited or deleted; a mistake is corrected by a **voided** entry plus a new one.
 No real payment processing is built.
+
+## S3.2-FIX additions (provisional policy, database-enforced)
+- **Approval** happens only through the database function `approve_application()`; it creates or matches the customer. No direct status change to `approved`.
+- **Trusted-only changes** (an administrator cannot make these by hand): application approval, reservation `confirmed -> converted_to_rental` (needs payment confirmed + handover), every rental change, and unit changes involving `reserved`, `rented` and inspection release to `available`. The list lives in `shared/internal/lifecycles.js` (`TRUSTED_ONLY`) and in `lifecycle_transitions.manual`; a test keeps them identical.
+- Rejected / needs-info decisions need a note of at least 5 characters. ID statuses: `awaiting_review`, `verified`, `more_info`.
+- Prototype difference: the admin prototype still lets an administrator release an inspection-pending unit (with an "inspection complete" tick); the database will not until the Stage 4 inspection workflow exists.
